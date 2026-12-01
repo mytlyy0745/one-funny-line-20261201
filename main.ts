@@ -27,11 +27,19 @@ function fail(message: string): never {
 // The gate: output must be UTF-8 text of 1 to 200 characters, not only
 // whitespace. This competition wants exactly one line, so we hold ourselves
 // to the stricter rule: a single line, no line breaks at all.
+// Characters are counted as Unicode code points, not UTF-16 code units,
+// so an astral character (emoji, say) counts as one character, matching
+// how the gate reads the text. A leading byte-order mark is rejected
+// outright: it would silently become part of the output otherwise.
 const raw = readFileSync(SOURCE_FILE, "utf8");
+if (raw.charCodeAt(0) === 0xfeff) {
+  fail("entry.txt starts with a byte-order mark, which the gate would count as content");
+}
 const line = raw.trim();
-if (line.length === 0) fail("entry.txt is empty");
-if (line.length > 200) {
-  fail(`entry is ${line.length} characters, over the 200-character gate`);
+const charCount = [...line].length;
+if (charCount === 0) fail("entry.txt is empty");
+if (charCount > 200) {
+  fail(`entry is ${charCount} characters, over the 200-character gate`);
 }
 if (/[\r\n]/.test(line)) fail("entry must be exactly one line (no line breaks)");
 if (/[\u0000-\u001f\u007f]/.test(line)) {
@@ -50,5 +58,5 @@ if (!writtenBytes.equals(encoded)) {
 }
 
 console.log(
-  `wrote ${line.length}-character (${encoded.length}-byte) entry to ${outFile}: ${line}`,
+  `wrote ${charCount}-character (${encoded.length}-byte) entry to ${outFile}: ${line}`,
 );
